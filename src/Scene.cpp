@@ -7,7 +7,7 @@
 // Inicializa ventana, shaders, ejes y carga modelos/grids.
 Scene::Scene(int initialFunction)
     : window(SCR_WIDTH, SCR_HEIGHT, "Visualizador OpenGL"),
-      shader("../shaders/height.vert", "../shaders/height.frag"),
+      shader("../shaders/escalar.vert", "../shaders/escalar.frag"),
       shaderVector("../shaders/vector.vert", "../shaders/vector.frag"),
       shaderAxes("../shaders/axis.vert", "../shaders/axis.frag"),
       shaderMovingAxes("../shaders/moving_axis.vert", "../shaders/moving_axis.frag")
@@ -288,8 +288,10 @@ void Scene::updateVectorField() {
     vectorField.destroy();
     if (vectorMode == 1)
         vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
-    else
+    else if (vectorMode == 2)
         vectorField.generateGlyphs(m_grids[m_currentGrid], vectorField.scale);
+    else if (vectorMode == 3)
+        vectorField.destroy(); // No renderizar nada (modo oculto)
 }
 
 
@@ -365,6 +367,10 @@ void Scene::pollRenderVectorModeKeys() {
     }
     if (glfwGetKey(window.handle, GLFW_KEY_8) == GLFW_PRESS) {
         vectorMode = 2;
+        updateVectorField();
+    }
+    if (glfwGetKey(window.handle, GLFW_KEY_9) == GLFW_PRESS) {
+        vectorMode = 3;
         updateVectorField();
     }
 }
@@ -447,7 +453,7 @@ void Scene::run() {
         pollDensityChange();
         pollAxesToggles();
 
-        clear(0.35f, 0.35f, 0.35f, 1.0f);
+        clear(0.25f, 0.25f, 0.25f, 1.0f);
 
         if (axesVisible) {
             shaderAxes.use();

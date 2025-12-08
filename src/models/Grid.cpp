@@ -17,7 +17,7 @@ void Grid::cosSinFunc(float x, float z, float& y) const {
 // FUNCION 2 - Exponencial
 // ==========================
 void Grid::expFunc(float x, float z, float& y) const {
-    float k   = 0.01f;     // decay suave
+    float k   = 0.001f;     // decay suave
     float amp = 50.0f;     // altura del volcán
     y = amp * std::exp(-k * (x*x + z*z));
 }

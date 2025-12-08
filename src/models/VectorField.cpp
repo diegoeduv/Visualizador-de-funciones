@@ -11,7 +11,7 @@ glm::vec2 VectorField::cosSinGradient(float x, float z) const {
 }
 
 glm::vec2 VectorField::expGradient(float x, float z) const {
-    float k = 0.01f;
+    float k = 0.001f;
     float A = 50.0f;
 
     float expTerm = A * std::exp(-k * (x*x + z*z));

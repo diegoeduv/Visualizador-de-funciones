@@ -76,6 +76,7 @@ make
 | 6     | Colormap CoolWarm              |
 | 7     | Campo vectorial: Flechas simples |
 | 8     | Campo vectorial: Glifos        |
+| 9     | Campo vectorial: Oculto        |
 | F1    | Zoom in                        |
 | F2    | Zoom out                       |
 | F3    | Disminuir tamaño del grid      |
