@@ -1,3 +1,9 @@
+/**
+ * @file Scene.h
+ * @brief Clase principal que administra la ventana, cámara, shaders, grids, 
+ *        campo vectorial, interacción de usuario y ciclo de renderizado.
+ */
+
 #ifndef SCENE_H
 #define SCENE_H
 
@@ -18,30 +24,45 @@
 #include <vector>
 #include <string>
 
-/// Límites mínimos y máximos del mesh
+/**
+ * @struct Bounds
+ * @brief Representa los límites mínimos y máximos del modelo actual.
+ */
 struct Bounds {
-    glm::vec3 minP;
-    glm::vec3 maxP;
+    glm::vec3 minP; ///< Punto mínimo (x,y,z)
+    glm::vec3 maxP; ///< Punto máximo (x,y,z)
 };
 
 /**
  * @class Scene
- * @brief Controla ventana, cámara, shaders, modelos, grids e input.
+ * @brief Controla la ventana, shaders, grids matemáticos, campo vectorial, 
+ *        cámara, ejes y el bucle principal de visualización.
+ *
+ * Esta clase encapsula TODA la lógica del visualizador:
+ * - Creación de grids para campos escalares.
+ * - Generación del campo vectorial (flechas o glifos).
+ * - Render final con cámara ajustable automáticamente.
+ * - Controles de usuario para tamaño, resolución, densidad, color maps, etc.
  */
 class Scene {
 
     // Tamaño de ventana
-    static const unsigned SCR_WIDTH  = 800;
-    static const unsigned SCR_HEIGHT = 600;
+    static const unsigned SCR_WIDTH  = 800;   ///< Ancho de ventana
+    static const unsigned SCR_HEIGHT = 600;   ///< Alto de ventana
 
-    // Componentes principales
+    // Componentes principales de render
     Window window;
-    Shader shader, shaderVector, shaderAxes, shaderMovingAxes;
+    Shader shader;         ///< Shader para campo escalar (grid)
+    Shader shaderVector;   ///< Shader del campo vectorial (flechas/glifos)
+    Shader shaderAxes;     ///< Shader para ejes estáticos
+    Shader shaderMovingAxes; ///< Shader para ejes dinámicos
     Model axes, movingAxes;
 
-    int colorMapMode = 1;  // 1=rainbow, 2=viridis, 3=coolwarm
+    // Parámetros visuales
+    int colorMapMode = 1;   ///< 1=rainbow, 2=viridis, 3=coolwarm
+    int vectorMode   = 1;   ///< 1=flechas, 2=glifos
 
-    // Matrices principales
+    // Transformaciones
     glm::mat4 m_view;
     glm::mat4 m_projection;
     glm::mat4 m_model = glm::mat4(1.0f);
@@ -49,96 +70,125 @@ class Scene {
     // Grids matemáticos
     std::vector<Grid> m_grids;
     std::vector<std::string> m_gridNames;
-    int m_currentGrid = 0;
+    int m_currentGrid = 0; ///< Índice del grid activo
 
+    // Campo vectorial asociado al grid actual
     VectorField vectorField;
-    // Escalado
+
+    // Escalado global
     float modelScale = 1.0f;
     float zoomStep   = 0.05f;
 
-    // Longitud de ejes auxiliares
+    // Ejes
     float axesLength = 1.0f;
     float movingAxesLength = 1.0f;
     float alpha = 0.55f;
 
-    // Visibilidad de ejes
     bool axesVisible = true;
     bool movingAxesVisible = true;
 
 public:
-    /// Constructor: inicializa ventana, shaders, ejes y modelos.
+
+    /**
+     * @brief Constructor principal.
+     * 
+     * Configura ventana, carga shaders, crea ejes y grids matemáticos,
+     * posiciona la cámara y habilita OpenGL.
+     *
+     * @param initialFunction Indica qué grid iniciar (1–3).
+     */
     Scene(int initialFunction);
 
-    /// Destructor: libera recursos y buffers.
+    /**
+     * @brief Destructor. Libera todos los VAO/VBO cargados.
+     */
     ~Scene();
 
     /**
-     * @brief Ejecuta el ciclo principal de renderizado.
+     * @brief Ejecuta el loop principal del programa.
      */
     void run();
 
 private:
-    /// Inicializa los grids matemáticos.
+    // ============================================================
+    //      MANEJO DE GRIDS Y CAMPO VECTORIAL
+    // ============================================================
+
+    /**
+     * @brief Crea los grids matemáticos configurados.
+     */
     void loadGrids();
 
+    /// Modifica resolución del grid
     void increaseResolution();
-
     void decreaseResolution();
 
+    /// Modifica el tamaño físico del grid
     void increaseSize();
-
     void decreaseSize();
 
+    /// Ajusta densidad (vértices por unidad)
     void increaseDensity();
-
     void decreaseDensity();
 
+    /// Imprime en consola la cantidad actual de vértices del grid activo
     void printVertexQuantity();
 
-    /// Imprime en consola los datos del modelo/grid activo.
+    /**
+     * @brief Genera el campo vectorial (flechas o glifos) usando el grid actual.
+     */
+    void updateVectorField();
+
+    /**
+     * @brief Imprime límites y datos del grid activo.
+     */
     void printCurrentModelStats();
 
-    /// Ajusta cámara y matrices según el modelo/grid actual.
+    /**
+     * @brief Recaclula cámara, view/projection y ejes al cambiar de grid.
+     */
     void updateCameraToCurrentModel();
 
-    /// Renderiza el modelo o grid activo.
+    /**
+     * @brief Renderiza el campo escalar y el vectorial.
+     */
     void render();
 
-    /// Envía matrices al shader indicado.
+    /**
+     * @brief Carga matrices al shader dado.
+     */
     void applyShader(Shader& s);
 
-    /// Limpia la pantalla con color RGBA.
+    /**
+     * @brief Limpia la pantalla.
+     */
     void clear(float r, float g, float b, float a);
 
-    /// Calcula los límites (min/max XYZ) de una lista de vértices.
+    /**
+     * @brief Calcula límites mínimos y máximos del modelo.
+     */
     Bounds computeBounds(const std::vector<float>& verts);
 
-    /// Retorna min/max del eje Y.
+    /**
+     * @brief Obtiene min/max Y del grid.
+     */
     std::pair<float,float> computeMinMaxY(const std::vector<float>& verts);
 
-    /// Detecta pulsación única (previene repetición constante).
+    // ============================================================
+    //      MANEJO DE INPUT
+    // ============================================================
+
     bool keyPressedOnce(int key, bool& state);
 
-    /// Controla rotación del modelo con X/Y/Z y escape.
     void pollRotation();
-
-    /// Cambia modelo/grid y permite navegar entre ellos.
     void pollModelSwitching();
-
-    /// Cambia modo de render (puntos, líneas, triángulos).
     void pollRenderModeKeys();
-
+    void pollRenderVectorModeKeys();
     void pollColorMapChange();
-    /// Zoom simple con F1 / F2.
     void pollZoom();
-
-    void pollResolutionChange();
-
     void pollSizeChange();
-
+    void pollResolutionChange();
     void pollDensityChange();
-
-    /// Alterna visibilidad de ejes.
     void pollAxesToggles();
 };
 

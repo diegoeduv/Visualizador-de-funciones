@@ -39,7 +39,7 @@ glm::vec2 VectorField::radialSineGradient(float x, float z) const {
 }
 
 
-
+//NO USADO
 void VectorField::generateArrows(const Grid& g, float scale)
 {
     data.clear();
@@ -90,6 +90,95 @@ void VectorField::generateArrows(const Grid& g, float scale)
     }
     uploadVector(data, GL_LINES);
 }
+
+glm::vec2 VectorField::rot2D(glm::vec2 v, float angleRad) {
+    float c = cos(angleRad);
+    float s = sin(angleRad);
+    return glm::vec2(
+        v.x * c - v.y * s,
+        v.x * s + v.y * c
+    );
+}
+
+void VectorField::generateGlyphs(const Grid& g, float scale)
+{
+    data.clear();
+
+    float minX = -g.getWidth() / 2.0f;
+    float maxX =  g.getWidth() / 2.0f;
+    float minZ = -g.getDepth() / 2.0f;
+    float maxZ =  g.getDepth() / 2.0f;
+
+    int resX = g.getResX();
+    int resZ = g.getResZ();
+
+    float tipScale = scale * 0.3f;
+    float angle = glm::radians(25.0f);
+
+    for (int j = 0; j < resZ; j++) {
+        float z = minZ + (maxZ - minZ) * (float(j) / (resZ - 1));
+
+        for (int i = 0; i < resX; i++) {
+            float x = minX + (maxX - minX) * (float(i) / (resX - 1));
+
+            float y = g.evalFunc(x, z);
+
+            glm::vec2 grad;
+
+            if (g.m_funcType == 1)
+                grad = cosSinGradient(x, z);
+            else if (g.m_funcType == 2)
+                grad = expGradient(x, z);
+            else
+                grad = radialSineGradient(x, z);
+
+            float mag = glm::length(grad);
+
+            glm::vec3 dir(grad.x, 0.0f, grad.y);
+
+            if (mag > 0.001f)
+                dir /= mag;
+
+            glm::vec3 P0 = glm::vec3(x, y, z);
+            glm::vec3 P1 = P0 + dir * scale;
+
+            // -------------------
+            // CUERPO DE LA FLECHA
+            // -------------------
+            data.push_back(P0.x); data.push_back(P0.y); data.push_back(P0.z);
+            data.push_back(P1.x); data.push_back(P1.y); data.push_back(P1.z);
+
+            // -------------------
+            // PUNTAS
+            // -------------------
+            glm::vec2 d2(dir.x, dir.z);
+
+            glm::vec2 left  = rot2D(d2,  angle) * tipScale;
+            glm::vec2 right = rot2D(d2, -angle) * tipScale;
+
+            // Punta izquierda
+            data.push_back(P1.x);
+            data.push_back(P1.y);
+            data.push_back(P1.z);
+
+            data.push_back(P1.x - left.x);
+            data.push_back(P1.y);
+            data.push_back(P1.z - left.y);
+
+            // Punta derecha
+            data.push_back(P1.x);
+            data.push_back(P1.y);
+            data.push_back(P1.z);
+
+            data.push_back(P1.x - right.x);
+            data.push_back(P1.y);
+            data.push_back(P1.z - right.y);
+        }
+    }
+
+    upload(data, GL_LINES);
+}
+
 
 void VectorField::draw() {
     Model::draw();

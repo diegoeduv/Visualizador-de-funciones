@@ -12,81 +12,133 @@
 
 /**
  * @class Grid
- * @brief Genera y dibuja una malla matemática con distintas funciones de altura.
+ * @brief Genera, administra y dibuja una malla matemática que evalúa un campo escalar f(x,z).
+ *
+ * La malla soporta:
+ *  - Distintas funciones matemáticas (cos(x)+sin(z), exponencial, onda radial, …)
+ *  - Resolución variable (resX × resZ)
+ *  - Densidad configurable (malla más fina o más gruesa)
+ *  - Actualización dinámica de geometría
+ *
+ * Se renderiza como un mesh regular usando glDrawElements().
  */
 class Grid : public Model {
 private:
 
-    /// Estructura interna de un vértice (posición)
+    /**
+     * @struct Vertex
+     * @brief Representa un vértice del grid (solo posición).
+     */
     struct Vertex {
-        glm::vec3 Pos;
-        /// Inicializa posición del vértice
-        void InitVertex(int x, int y, int z);
+        glm::vec3 Pos;   ///< Posición del vértice en coordenadas del grid.
+        void InitVertex(int x, int y, int z); ///< Inicializa la posición.
     };
 
-    /// Genera todos los vértices usando la función seleccionada
+    /**
+     * @brief Genera todos los vértices según la resolución m_resX × m_resZ.
+     * @param vertices Vector donde se almacenarán los vértices generados.
+     *
+     * Cada vértice se calcula interpolando dentro del dominio
+     * [-width/2, width/2] × [-depth/2, depth/2], evaluando la función f(x,z).
+     */
     void InitVertices(std::vector<Vertex>& vertices);
 
-    /// Genera los índices de triángulos de la malla
+    /**
+     * @brief Genera los índices de la malla en formato de triángulos.
+     * @param indices Salida: índice de glDrawElements().
+     *
+     * Cada celda genera dos triángulos → 6 índices.
+     */
     void InitIndices(std::vector<unsigned int>& indices);
 
-    /// Función y = cos(x) + sin(z)
+    /**
+     * @brief Función f(x,z) = A*cos(kx) + A*sin(kz).
+     */
     void cosSinFunc(float x, float z, float& y) const;
 
-    /// Función gaussiana y = exp(...)
+    /**
+     * @brief Función exponencial radial f(x,z) = exp(-k(x²+z²)).
+     */
     void expFunc(float x, float z, float& y) const;
 
-    /// Función onda radial y = sin(sqrt(x² + z²))
+    /**
+     * @brief Función onda radial f(x,z) = A * sin( freq * sqrt(x² + z²) ).
+     */
     void radialSineFunc(float x, float z, float& y) const;
 
-    glm::mat4 m_model_mat = glm::mat4(1.0f);
+    glm::mat4 m_model_mat = glm::mat4(1.0f); ///< Matriz de modelo local.
 
 public:
-    int m_width  = 0; ///< Ancho del grid
-    int m_depth  = 0; ///< Profundidad del grid
-    int m_funcType = 0; ///< Tipo de función usada
-    std::string m_name; ///< Nombre identificador
 
-    int m_resX = 0; ///< Resolución en X
-    int m_resZ = 0; ///< Resolución en Z
+    int m_width  = 0; ///< Tamaño físico del grid en X.
+    int m_depth  = 0; ///< Tamaño físico del grid en Z.
+    int m_funcType = 0; ///< ID de la función matemática usada.
+    std::string m_name; ///< Nombre descriptivo del grid.
 
-    float density = 1.0f; ///< Densidad de la malla, Factor multiplicativo de resolución
+    int m_resX = 0; ///< Resolución de muestreo en X.
+    int m_resZ = 0; ///< Resolución de muestreo en Z.
+
+    float density = 1.0f; ///< Factor multiplicativo usado para escalar resolución.
 
     Grid() = default;
 
-    /// Constructor con dimensiones y tipo de función
-    Grid(int width, int depth, int funcType): m_width(width), m_depth(depth), m_funcType(funcType){
+    /**
+     * @brief Construye el grid con dimensiones y selección de función.
+     * @param width  Ancho físico del dominio.
+     * @param depth  Profundidad física del dominio.
+     * @param funcType Identificador de la función usada en evalFunc().
+     */
+    Grid(int width, int depth, int funcType)
+        : m_width(width), m_depth(depth), m_funcType(funcType)
+    {
         m_resX = width;
         m_resZ = depth;
     }
 
     /**
-     * @brief Genera la malla y la sube a GPU.
+     * @brief Genera toda la geometría (vértices + índices) y la sube al GPU.
+     *
+     * Internamente:
+     *  - Calcula los vértices usando InitVertices()
+     *  - Calcula los índices usando InitIndices()
+     *  - Llama uploadEBO() del Model base
      */
     void initGeometry();
 
     /**
-     * @brief Dibuja el grid usando glDrawElements().
+     * @brief Dibuja la malla usando glDrawElements().
      */
     void draw() const;
 
     /**
-     * @brief Devuelve los vértices como float[x,y,z].
+     * @brief Devuelve una lista plana de vértices (x,y,z).
+     * @return std::vector<float> con la geometría actual.
+     *
+     * Este método se usa para análisis (bounds, min/max, etc.),
+     * no para renderizado directo.
      */
     std::vector<float> getVertices() const;
 
     /**
-     * @brief Número total de vértices.
+     * @brief Número total de vértices del grid.
+     * @return m_resX × m_resZ
      */
     int getNumVertices() const;
 
-    /// Devuelve y para el punto (x,z) según m_funcType
+    /**
+     * @brief Evalúa la función matemática actual en (x,z).
+     * @param x Coordenada X.
+     * @param z Coordenada Z.
+     * @return Valor y = f(x,z).
+     */
     float evalFunc(float x, float z) const;
 
-    int getWidth() const { return m_width;  };
-    int getDepth() const { return m_depth;  };
-    int getResX() const { return m_resX;  };
-    int getResZ() const { return m_resZ;  };
+    // ===== Getters simples =====
+
+    int getWidth() const { return m_width;  }
+    int getDepth() const { return m_depth;  }
+    int getResX()  const { return m_resX;   }
+    int getResZ()  const { return m_resZ;   }
 };
 
 #endif

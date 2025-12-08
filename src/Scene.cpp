@@ -84,7 +84,7 @@ void Scene::loadGrids() {
         m_grids.push_back(g);
         m_gridNames.push_back(g.m_name);
     }
-    vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
+    updateVectorField();
 }
 
 void Scene::increaseSize() {
@@ -237,7 +237,8 @@ void Scene::updateCameraToCurrentModel() {
     movingAxes.uploadColoredAlpha(Geometry::makeAxesAlpha(movingAxesLength, alpha), GL_LINES);
 
     vectorField.destroy();
-    vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
+    updateVectorField();
+
 }
 
 // ======================================================
@@ -266,6 +267,7 @@ void Scene::render() {
     // ==========================
     // DIBUJAR VECTOR FIELD
     // ==========================
+    glDisable(GL_DEPTH_TEST);
     shaderVector.use();
     applyShader(shaderVector);
 
@@ -273,12 +275,21 @@ void Scene::render() {
     glUniform1f(glGetUniformLocation(shaderVector.id(), "uMaxY"), maxY);
 
     vectorField.draw();
+    glEnable(GL_DEPTH_TEST);
 }
 
 // Limpia la pantalla con el color indicado (Fondo) y borra color + profundidad.
 void Scene::clear(float r, float g, float b, float a) {
     glClearColor(r, g, b, a);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+}
+
+void Scene::updateVectorField() {
+    vectorField.destroy();
+    if (vectorMode == 1)
+        vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
+    else
+        vectorField.generateGlyphs(m_grids[m_currentGrid], vectorField.scale);
 }
 
 
@@ -347,6 +358,17 @@ void Scene::pollColorMapChange() {
     }
 }
 
+void Scene::pollRenderVectorModeKeys() {
+    if (glfwGetKey(window.handle, GLFW_KEY_7) == GLFW_PRESS) {
+        vectorMode = 1;
+        updateVectorField();
+    }
+    if (glfwGetKey(window.handle, GLFW_KEY_8) == GLFW_PRESS) {
+        vectorMode = 2;
+        updateVectorField();
+    }
+}
+
 // Zoom básico.
 void Scene::pollZoom() {
     if (glfwGetKey(window.handle, GLFW_KEY_F1) == GLFW_PRESS)
@@ -373,12 +395,12 @@ void Scene::pollResolutionChange() {
 
     if (keyPressedOnce(GLFW_KEY_RIGHT, upState)){
         increaseResolution();
-        vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
+        updateVectorField();
     }
 
     if (keyPressedOnce(GLFW_KEY_LEFT, downState)){
         decreaseResolution();
-        vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
+        updateVectorField();
     }
 }
 
@@ -387,11 +409,11 @@ void Scene::pollDensityChange() {
 
     if (keyPressedOnce(GLFW_KEY_UP, upState)){
         increaseDensity();
-        vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
+        updateVectorField();
     }
     if (keyPressedOnce(GLFW_KEY_DOWN, downState)){
         decreaseDensity();
-        vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
+        updateVectorField();
     }
 }
 
@@ -417,6 +439,7 @@ void Scene::run() {
         pollRotation();
         pollModelSwitching();
         pollRenderModeKeys();
+        pollRenderVectorModeKeys();
         pollColorMapChange();
         pollZoom();
         pollSizeChange();
@@ -424,7 +447,7 @@ void Scene::run() {
         pollDensityChange();
         pollAxesToggles();
 
-        clear(0.15f, 0.15f, 0.15f, 1.0f);
+        clear(0.35f, 0.35f, 0.35f, 1.0f);
 
         if (axesVisible) {
             shaderAxes.use();
