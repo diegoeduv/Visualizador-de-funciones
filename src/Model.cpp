@@ -143,6 +143,28 @@ void Model::uploadFullModel(const std::vector<float>& verts, const std::vector<f
     glBindVertexArray(0);
 }
 
+void Model::uploadVector(const std::vector<float>& vertices, GLenum drawMode) {
+    mode = drawMode;
+    count = static_cast<GLsizei>(vertices.size() / 4); // 4 floats por vértice
+
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
+
+    glBindVertexArray(VAO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+
+    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertices.size() * sizeof(float)), vertices.data(), GL_STATIC_DRAW);
+
+    // Posición
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(0);
+
+    // Magnitud
+    glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+
+    glBindVertexArray(0);
+}
 
 // Dibuja con drawArrays.
 void Model::draw() const {

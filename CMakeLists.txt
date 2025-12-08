@@ -27,7 +27,8 @@ add_definitions(-DSHADER_DIR=\"${CMAKE_SOURCE_DIR}/shaders\")
 file(GLOB SRC_FILES ${PROJECT_SOURCE_DIR}/src/*.cpp)   
 
 # Ejecutable
-add_executable(${PROJECT_NAME} ${SRC_FILES} ${PROJECT_SOURCE_DIR}/src/models/Grid.cpp)
+add_executable(${PROJECT_NAME} ${SRC_FILES} ${PROJECT_SOURCE_DIR}/src/models/Grid.cpp
+                                            ${PROJECT_SOURCE_DIR}/src/models/VectorField.cpp)
     
 # Librerías
 # Linkear las bibliotecas encontradas

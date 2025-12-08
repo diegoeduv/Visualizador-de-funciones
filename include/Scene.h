@@ -12,6 +12,7 @@
 #include "Model.h"
 #include "Geometry.h"
 #include "models/Grid.h"
+#include "models/VectorField.h"
 
 #include <iostream>
 #include <vector>
@@ -35,8 +36,10 @@ class Scene {
 
     // Componentes principales
     Window window;
-    Shader shader, shaderAxes, shaderMovingAxes;
+    Shader shader, shaderVector, shaderAxes, shaderMovingAxes;
     Model axes, movingAxes;
+
+    int colorMapMode = 1;  // 1=rainbow, 2=viridis, 3=coolwarm
 
     // Matrices principales
     glm::mat4 m_view;
@@ -48,17 +51,18 @@ class Scene {
     std::vector<std::string> m_gridNames;
     int m_currentGrid = 0;
 
+    VectorField vectorField;
     // Escalado
     float modelScale = 1.0f;
     float zoomStep   = 0.05f;
 
     // Longitud de ejes auxiliares
-    float axesLength       = 1.0f;
+    float axesLength = 1.0f;
     float movingAxesLength = 1.0f;
     float alpha = 0.55f;
 
     // Visibilidad de ejes
-    bool axesVisible       = true;
+    bool axesVisible = true;
     bool movingAxesVisible = true;
 
 public:
@@ -76,6 +80,20 @@ public:
 private:
     /// Inicializa los grids matemáticos.
     void loadGrids();
+
+    void increaseResolution();
+
+    void decreaseResolution();
+
+    void increaseSize();
+
+    void decreaseSize();
+
+    void increaseDensity();
+
+    void decreaseDensity();
+
+    void printVertexQuantity();
 
     /// Imprime en consola los datos del modelo/grid activo.
     void printCurrentModelStats();
@@ -101,8 +119,6 @@ private:
     /// Detecta pulsación única (previene repetición constante).
     bool keyPressedOnce(int key, bool& state);
 
-    void askFunction();
-
     /// Controla rotación del modelo con X/Y/Z y escape.
     void pollRotation();
 
@@ -112,8 +128,15 @@ private:
     /// Cambia modo de render (puntos, líneas, triángulos).
     void pollRenderModeKeys();
 
+    void pollColorMapChange();
     /// Zoom simple con F1 / F2.
     void pollZoom();
+
+    void pollResolutionChange();
+
+    void pollSizeChange();
+
+    void pollDensityChange();
 
     /// Alterna visibilidad de ejes.
     void pollAxesToggles();

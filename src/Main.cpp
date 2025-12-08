@@ -10,7 +10,7 @@
 // Pedirle al usuario función inicial a visualizar.
 int askFunction() {
     int f;
-    std::cout << "Elige función:\n1) f(x,z)=cos(x)+sin(z)\n2) exp(-0.02*(x²+z²)) \n3) por definir :p\n>";
+    std::cout << "Elige función:\n1) f(x,z)=cos(x)+sin(z)\n2) exp(-0.02*(x²+z²)) \n3) sin(sqrt(x²+z²))\n>";
     std::cin >> f;
     if (f < 1 || f > 3) { 
         f = 1;

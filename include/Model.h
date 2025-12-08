@@ -35,6 +35,7 @@ struct Model {
     /// Carga posiciones + texcoords + normales (en 3 VBOs separados).
     void uploadFullModel(const std::vector<float>& verts, const std::vector<float>& tcs, const std::vector<float>& normals, GLenum drawMode = GL_TRIANGLES);
 
+    void uploadVector(const std::vector<float>& vertices, GLenum drawMode);
     /// Dibujo con drawArrays.
     void draw() const;
 

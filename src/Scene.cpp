@@ -8,6 +8,7 @@
 Scene::Scene(int initialFunction)
     : window(SCR_WIDTH, SCR_HEIGHT, "Visualizador OpenGL"),
       shader("../shaders/height.vert", "../shaders/height.frag"),
+      shaderVector("../shaders/vector.vert", "../shaders/vector.frag"),
       shaderAxes("../shaders/axis.vert", "../shaders/axis.frag"),
       shaderMovingAxes("../shaders/moving_axis.vert", "../shaders/moving_axis.frag")
 {
@@ -71,9 +72,10 @@ void Scene::applyShader(Shader& s) {
 
 // Crea y carga grids configurados.
 void Scene::loadGrids() {
-    std::vector<std::vector<int>> cfg = {
+    std::vector<std::vector<float>> cfg = {
         {100, 100, 1},
-        {100, 100, 2}
+        {100, 100, 2},
+        {100, 100, 3}
     };
 
     for (auto& c : cfg) {
@@ -82,8 +84,90 @@ void Scene::loadGrids() {
         m_grids.push_back(g);
         m_gridNames.push_back(g.m_name);
     }
+    vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
 }
 
+void Scene::increaseSize() {
+    auto& g = m_grids[m_currentGrid];
+    int width = g.getWidth();
+    int depth = g.getDepth();
+
+    g.m_width = width + 10;
+    g.m_depth = depth + 10;
+    g.m_resX = g.m_width;
+    g.m_resZ = g.m_depth;
+    g.destroy();
+    g.initGeometry();
+    updateCameraToCurrentModel();
+    printVertexQuantity();
+}
+
+void Scene::decreaseSize() {
+    auto& g = m_grids[m_currentGrid];
+    int width = g.getWidth();
+    int depth = g.getDepth();
+    if (width > 10 && depth > 10) {
+        g.m_width = width - 10;
+        g.m_depth = depth - 10;
+        g.density = 1.0f;
+        g.m_resX = static_cast<int>(g.m_width * g.density);
+        g.m_resZ = static_cast<int>(g.m_depth * g.density);
+        g.destroy();
+        g.initGeometry();
+        updateCameraToCurrentModel();
+        printVertexQuantity();
+    }
+}
+
+void Scene::increaseResolution() {
+    auto& g = m_grids[m_currentGrid];
+    float factor = g.getDepth() * 0.05f;
+    int normalFactor = static_cast<int>(factor);
+    g.m_resX += normalFactor;
+    g.m_resZ += normalFactor;
+
+    g.destroy();
+    g.initGeometry();
+    printVertexQuantity();
+}
+
+void Scene::decreaseResolution() {
+    auto& g = m_grids[m_currentGrid];
+    float factor = g.getDepth() * 0.05f;
+    int normalFactor = static_cast<int>(factor);
+    if (g.m_resX > normalFactor && g.m_resZ > normalFactor) {
+        g.m_resX -= normalFactor;
+        g.m_resZ -= normalFactor;
+        g.destroy();
+        g.initGeometry();
+        printVertexQuantity();
+    }
+
+}
+
+void Scene::increaseDensity() {
+    auto& g = m_grids[m_currentGrid];
+    g.density += 0.1f;
+    g.m_resX = static_cast<int>(g.getWidth() * g.density);
+    g.m_resZ = static_cast<int>(g.getDepth() * g.density);
+
+    g.destroy();
+    g.initGeometry();
+    printVertexQuantity();
+}
+
+void Scene::decreaseDensity() {
+    auto& g = m_grids[m_currentGrid];
+    if (g.density > 0.1f) {
+        g.density -= 0.1f;
+        g.m_resX = static_cast<int>(g.getWidth() * g.density);
+        g.m_resZ = static_cast<int>(g.getDepth() * g.density);
+
+        g.destroy();
+        g.initGeometry();
+        printVertexQuantity();
+    }
+}
 // ======================================================
 // STATS / CAMERA
 // ======================================================
@@ -106,6 +190,11 @@ Bounds Scene::computeBounds(const std::vector<float>& verts) {
         b.maxP.z = std::max(b.maxP.z, verts[i + 2]);
     }
     return b;
+}
+
+void Scene::printVertexQuantity() {
+    auto& g = m_grids[m_currentGrid];
+    std::cout << "Vértices actuales: " << g.getNumVertices() << "\n";
 }
 
 // Imprime stats del modelo/grid actual.
@@ -146,6 +235,9 @@ void Scene::updateCameraToCurrentModel() {
 
     movingAxes.destroy();
     movingAxes.uploadColoredAlpha(Geometry::makeAxesAlpha(movingAxesLength, alpha), GL_LINES);
+
+    vectorField.destroy();
+    vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
 }
 
 // ======================================================
@@ -156,14 +248,31 @@ void Scene::updateCameraToCurrentModel() {
 void Scene::render() {
     std::vector<float> verts = m_grids[m_currentGrid].getVertices();
 
+    auto [minY, maxY] = computeMinMaxY(verts);
+
+    // ==========================
+    // DIBUJAR GRID (CAMPO ESCALAR)
+    // ==========================
     shader.use();
     applyShader(shader);
 
-    auto [minY, maxY] = computeMinMaxY(verts);
     glUniform1f(glGetUniformLocation(shader.id(), "uMinY"), minY);
     glUniform1f(glGetUniformLocation(shader.id(), "uMaxY"), maxY);
+    glUniform1i(glGetUniformLocation(shader.id(), "uColorMap"), colorMapMode);
 
     m_grids[m_currentGrid].draw();
+
+
+    // ==========================
+    // DIBUJAR VECTOR FIELD
+    // ==========================
+    shaderVector.use();
+    applyShader(shaderVector);
+
+    glUniform1f(glGetUniformLocation(shaderVector.id(), "uMinY"), minY);
+    glUniform1f(glGetUniformLocation(shaderVector.id(), "uMaxY"), maxY);
+
+    vectorField.draw();
 }
 
 // Limpia la pantalla con el color indicado (Fondo) y borra color + profundidad.
@@ -171,6 +280,7 @@ void Scene::clear(float r, float g, float b, float a) {
     glClearColor(r, g, b, a);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
+
 
 
 // ======================================================
@@ -225,6 +335,18 @@ void Scene::pollRenderModeKeys() {
     }
 }
 
+void Scene::pollColorMapChange() {
+    if (glfwGetKey(window.handle, GLFW_KEY_4) == GLFW_PRESS) {
+        colorMapMode = 1;
+    }
+    if (glfwGetKey(window.handle, GLFW_KEY_5) == GLFW_PRESS) {
+        colorMapMode = 2;
+    }
+    if (glfwGetKey(window.handle, GLFW_KEY_6) == GLFW_PRESS) {
+        colorMapMode = 3;
+    }
+}
+
 // Zoom básico.
 void Scene::pollZoom() {
     if (glfwGetKey(window.handle, GLFW_KEY_F1) == GLFW_PRESS)
@@ -233,6 +355,43 @@ void Scene::pollZoom() {
     if (glfwGetKey(window.handle, GLFW_KEY_F2) == GLFW_PRESS) {
         modelScale -= zoomStep;
         if (modelScale < 0.05f) modelScale = 0.05f;
+    }
+}
+
+void Scene::pollSizeChange() {
+    static bool upState=false, downState=false;
+    //NO es necesario regenerar campo vectorial al cambiar tamaño de grid ya que lo calcula en updateCameraToCurrentModel
+    if (keyPressedOnce(GLFW_KEY_F3, upState))
+        decreaseSize();
+
+    if (keyPressedOnce(GLFW_KEY_F4, downState))
+        increaseSize();
+}
+
+void Scene::pollResolutionChange() {
+    static bool upState=false, downState=false;
+
+    if (keyPressedOnce(GLFW_KEY_RIGHT, upState)){
+        increaseResolution();
+        vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
+    }
+
+    if (keyPressedOnce(GLFW_KEY_LEFT, downState)){
+        decreaseResolution();
+        vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
+    }
+}
+
+void Scene::pollDensityChange() {
+    static bool upState=false, downState=false;
+
+    if (keyPressedOnce(GLFW_KEY_UP, upState)){
+        increaseDensity();
+        vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
+    }
+    if (keyPressedOnce(GLFW_KEY_DOWN, downState)){
+        decreaseDensity();
+        vectorField.generateArrows(m_grids[m_currentGrid], vectorField.scale);
     }
 }
 
@@ -258,10 +417,14 @@ void Scene::run() {
         pollRotation();
         pollModelSwitching();
         pollRenderModeKeys();
+        pollColorMapChange();
         pollZoom();
+        pollSizeChange();
+        pollResolutionChange();
+        pollDensityChange();
         pollAxesToggles();
 
-        clear(0.12f, 0.13f, 0.15f, 1.0f);
+        clear(0.15f, 0.15f, 0.15f, 1.0f);
 
         if (axesVisible) {
             shaderAxes.use();
